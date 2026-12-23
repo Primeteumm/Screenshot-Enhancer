@@ -48,7 +48,8 @@ That's it. Click the tray icon to tweak anything.
 - **Built-in capture.** `Ctrl+Shift+A` for a region, `Ctrl+Shift+F` for the full screen.
 - **Drag & drop anywhere.** Grab the thumbnail and drop it. The target app sees a normal file drop. Select several thumbnails and drag them together.
 - **Copy text from images (OCR).** Pulls the text in a screenshot to the clipboard using `Windows.Media.Ocr`. Nothing leaves your machine.
-- **Quick actions on hover.** Copy, Save as, Open, Show in folder, Pin.
+- **Edit in place.** Crop, arrows, boxes, pen, text and blur, with undo. The result replaces the thumbnail and is copied to the clipboard; the original file is left untouched.
+- **Quick actions on hover.** Edit, Open, Show in folder, Pin.
 - **Multi-monitor aware.** The thumbnail appears on the screen where the shot was taken, right next to your cursor (or in one of 8 fixed positions).
 - **Deeply customizable.** Position, size, stack count, timeout, opacity, theme, animation style and easing, capture sound, shortcuts, file retention.
 - **Multilingual UI, including German.** Follows your Windows language by default.
@@ -180,12 +181,13 @@ src/main/              main process
   folderWatcher.js     screenshot folders
   capture.js           screen capture and region selection
   previewManager.js    preview window, geometry, cursor hit testing
-  tray.js, settingsWindow.js
+  tray.js, settingsWindow.js, editorWindow.js
 src/preload/           contextBridge bridges
 src/renderer/
   preview/             the thumbnail
   region/              region selection overlay
   settings/            settings UI
+  editor/              image editor
   shared/chime.js      capture sound synthesis
   shared/i18n.js       UI translations (single source)
 scripts/               icon generator, OCR script

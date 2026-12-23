@@ -17,6 +17,7 @@ const ICONS = {
   pin: '<svg viewBox="0 0 24 24"><path d="M15 3l6 6-3 1-4.5 4.5L13 19l-8-8 4.5-.5L14 6z"/><path d="M9 15l-4 4"/></svg>',
   close: '<svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>',
   check: '<svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7"/></svg>',
+  edit: '<svg viewBox="0 0 24 24"><path d="M4 20l1-5L16 4l4 4L9 19z"/><path d="M13.5 6.5l4 4"/></svg>',
   ocr: '<svg viewBox="0 0 24 24"><path d="M4 8V5h5"/><path d="M20 8V5h-5"/><path d="M4 16v3h5"/><path d="M20 16v3h-5"/><path d="M8 12h8"/><path d="M8 15h5"/></svg>',
   select: '<svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7"/></svg>'
 }
@@ -181,7 +182,7 @@ function buildCard(record) {
     '<button class="close" data-i18n-title="preview.close" data-act="close" draggable="false">' + ICONS.close + '</button>' +
     (layout.showToolbar
       ? '<div class="toolbar">' +
-        ['copy', 'save', 'open', 'ocr', 'reveal', 'pin']
+        ['edit', 'open', 'ocr', 'reveal', 'pin']
           .map(act => '<button data-act="' + act + '" data-i18n-title="preview.' + act + '" draggable="false">' + ICONS[act] + '</button>')
           .join('') +
         '</div>'
@@ -204,6 +205,8 @@ function buildCard(record) {
     )
     card._timer.onfinish = () => dismiss(card)
   }
+
+  if (record.pinned) setPinned(card, true)
 
   const grip = overlay.querySelector('.grip')
   // Isaretci yakalamasi: pencere imlecin altindan kaydigi icin birakma olayi
@@ -255,12 +258,8 @@ function buildCard(record) {
       return
     }
     if (act === 'pin') {
-      card._pinned = !card._pinned
-      button.classList.toggle('pinned', card._pinned)
-      if (card._timer) {
-        if (card._pinned) card._timer.cancel()
-        else card._timer.play()
-      }
+      setPinned(card, !card._pinned)
+      window.preview.setPinned(record.id, card._pinned)
       showToast(card, t(card._pinned ? 'preview.pinned' : 'preview.unpinned'))
       return
     }
@@ -270,18 +269,28 @@ function buildCard(record) {
   return card
 }
 
+function setPinned(card, pinned) {
+  card._pinned = pinned
+  const button = card.querySelector('[data-act="pin"]')
+  if (button) button.classList.toggle('pinned', pinned)
+  if (!card._timer) return
+  if (pinned) card._timer.cancel()
+  else card._timer.play()
+}
+
 async function run(card, id, action) {
   // "Farkli kaydet" sistem diyalogu acar; kullanici onunla ugrasirken imlec
   // karttan ayrildigi icin sayac islerdi ve kart elinizin altindan kaybolurdu.
-  card._busy = true
+  // Sayac: duzenleyici acikken baska bir islem bitince kart kapanmaya baslamasin.
+  card._busy = (card._busy || 0) + 1
   if (card._timer) card._timer.pause()
   if (PENDING[action]) showToast(card, t(PENDING[action]), true)
   let result = null
   try {
     result = await window.preview.action(id, action)
   } finally {
-    card._busy = false
-    if (card._timer && !card._pinned && !card.classList.contains('hot')) card._timer.play()
+    card._busy--
+    if (card._timer && !card._busy && !card._pinned && !card.classList.contains('hot')) card._timer.play()
   }
   if (result && result.message) showToast(card, result.message)
 }
@@ -308,11 +317,21 @@ function addCard(record) {
     card.animate(enterFrames(), { duration: enterMs(), easing: easing(), fill: 'backwards' })
   }
 
-  while (stack.children.length > maxStack) {
-    dismiss(stack.children[stack.children.length - 1], true)
-  }
+  trimStack(card)
 
   schedulePublish(enterMs() + 60)
+}
+
+// Yigin dolunca en eski sabitsiz kart gider. Pencere yalnizca maxStack kart
+// sigdirdigi icin digerlerinin hepsi sabitliyse mecburen en eski sabitli gider.
+function trimStack(added) {
+  const cards = [...stack.children].filter(card => card.dataset.leaving !== '1')
+  while (cards.length > maxStack) {
+    const others = cards.filter(card => card !== added)
+    const victim = others.filter(card => !card._pinned).pop() || others.pop()
+    cards.splice(cards.indexOf(victim), 1)
+    dismiss(victim, true)
+  }
 }
 
 function dismiss(card, immediate = false) {
@@ -399,6 +418,17 @@ window.preview.onAdd(payload => {
   if (!payload.silent) playShutter()
 })
 
+// Duzenlenen goruntu ayni kartta yenilenir.
+window.preview.onUpdate(record => {
+  const card = stack.querySelector('[data-id="' + record.id + '"]')
+  if (!card) return
+  const img = card.querySelector('img')
+  img.src = record.thumb
+  img.alt = record.fileName
+  reflow(() => { card.style.height = cardHeight(record) + 'px' })
+  schedulePublish(enterMs() + 60)
+})
+
 window.preview.onClear(() => {
   for (const card of [...stack.children]) dismiss(card, true)
 })
@@ -422,7 +452,7 @@ window.preview.onDragEnd(ids => {
     card._dragging = false
     card._selected = false
     card.classList.remove('selected')
-    if (card._timer && !card._pinned) card._timer.play()
+    if (card._timer && !card._pinned && !card._busy) card._timer.play()
   }
   schedulePublish(80)
 })

@@ -115,6 +115,24 @@ class CaptureStore {
     record.owned = false
   }
 
+  // Duzenlenmis goruntuyu yeni bir dosyaya yazip kaydi ona baglar. Onceki dosyaya
+  // dokunulmaz: kullanicinin kendi klasorundeki asil goruntu olabilir.
+  replaceImage(record, image) {
+    const filePath = this.uniquePath(path.parse(record.fileName).name)
+    fs.writeFileSync(filePath, image.toPNG())
+    const size = image.getSize()
+    Object.assign(record, {
+      filePath,
+      fileName: path.basename(filePath),
+      owned: true,
+      edited: true,
+      width: size.width,
+      height: size.height,
+      thumb: this.makeThumb(image)
+    })
+    this.records.set(record.id, record)
+  }
+
   remove(id, deleteFile = false) {
     const record = this.records.get(id)
     if (!record) return

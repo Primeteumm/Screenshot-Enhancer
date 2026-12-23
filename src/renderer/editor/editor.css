@@ -1,0 +1,129 @@
+.tools {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  height: 56px;
+  padding: 0 14px;
+  border-bottom: 1px solid var(--border);
+}
+
+.group {
+  display: flex;
+  gap: 4px;
+}
+
+.tools button {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border: 1px solid transparent;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--text);
+  cursor: pointer;
+}
+
+.tools button:hover {
+  background: var(--hover);
+}
+
+.tools button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+.tools button:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+.tools button.active {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+.tools svg {
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+#sizes i {
+  width: var(--dot);
+  height: var(--dot);
+  border-radius: 50%;
+  background: currentColor;
+}
+
+#colors button {
+  width: 26px;
+  height: 34px;
+}
+
+#colors i {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: var(--swatch);
+  border: 1px solid var(--border);
+}
+
+#colors button.active {
+  background: transparent;
+}
+
+#colors button.active i {
+  outline: 2px solid var(--text);
+  outline-offset: 2px;
+}
+
+#done {
+  width: auto;
+  margin-left: auto;
+  padding: 0 18px;
+  background: var(--accent);
+  color: var(--on-accent);
+  font: inherit;
+  font-weight: 600;
+}
+
+#done:hover {
+  background: var(--accent-hover);
+}
+
+#stage {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+}
+
+#view {
+  display: block;
+  cursor: crosshair;
+  touch-action: none;
+  box-shadow: 0 6px 28px rgba(0, 0, 0, 0.35);
+}
+
+#view.text {
+  cursor: text;
+}
+
+.text-input {
+  position: absolute;
+  padding: 0;
+  border: 0;
+  outline: 1px dashed currentColor;
+  outline-offset: 3px;
+  background: transparent;
+  line-height: 1.2;
+  user-select: text;
+}

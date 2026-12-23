@@ -439,6 +439,12 @@ class PreviewManager {
     this.startPointerTracking()
   }
 
+  // Kart hala ekrandaysa yerinde yenilenir; bu arada kapandiysa geri gelir.
+  update(record) {
+    if (this.activeIds.has(record.id)) this.send('preview:update', publicRecord(record))
+    else this.add(record, { silent: true })
+  }
+
   onRendererReady() {
     this.ready = true
     this.send('preview:layout', this.layoutPayload(this.lastLayout || { align: 'right', direction: 'up', offset: 0 }))
@@ -508,6 +514,7 @@ function publicRecord(record) {
     width: record.width,
     height: record.height,
     source: record.source,
+    pinned: Boolean(record.pinned),
     thumb: record.thumb
   }
 }

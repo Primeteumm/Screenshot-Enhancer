@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self'" />
+  <title data-i18n="editor.title">Düzenle</title>
+  <!-- Tema renkleri ve baslik cubugu ayarlar penceresiyle ortak. -->
+  <link rel="stylesheet" href="../settings/settings.css" />
+  <link rel="stylesheet" href="editor.css" />
+</head>
+<body>
+  <header class="titlebar">
+    <div class="brand">
+      <img src="../../../assets/icon.png" alt="" />
+      <span data-i18n="editor.title">Düzenle</span>
+    </div>
+    <div class="window-buttons">
+      <button id="btn-close" data-i18n-title="editor.cancel">&#10005;</button>
+    </div>
+  </header>
+
+  <div class="tools">
+    <div class="group" id="tools">
+      <button data-tool="crop" data-key="C" data-i18n-title="editor.crop"><svg viewBox="0 0 24 24"><path d="M7 2v15h15"/><path d="M2 7h15v15"/></svg></button>
+      <button data-tool="arrow" data-key="A" data-i18n-title="editor.arrow"><svg viewBox="0 0 24 24"><path d="M5 19L19 5"/><path d="M10 5h9v9"/></svg></button>
+      <button data-tool="rect" data-key="R" data-i18n-title="editor.rect"><svg viewBox="0 0 24 24"><rect x="4" y="6" width="16" height="12" rx="1.5"/></svg></button>
+      <button data-tool="pen" data-key="P" data-i18n-title="editor.pen"><svg viewBox="0 0 24 24"><path d="M4 20l1-5L16 4l4 4L9 19z"/></svg></button>
+      <button data-tool="text" data-key="T" data-i18n-title="editor.text"><svg viewBox="0 0 24 24"><path d="M5 7V5h14v2"/><path d="M12 5v14"/><path d="M9 19h6"/></svg></button>
+      <button data-tool="blur" data-key="B" data-i18n-title="editor.blur"><svg viewBox="0 0 24 24"><path d="M4 4h5v5H4zM15 4h5v5h-5zM9.5 9.5h5v5h-5zM4 15h5v5H4zM15 15h5v5h-5z"/></svg></button>
+    </div>
+    <div class="group" id="colors"></div>
+    <div class="group" id="sizes">
+      <button data-size="3" data-i18n-title="editor.thin"><i style="--dot: 5px"></i></button>
+      <button data-size="5" data-i18n-title="editor.medium"><i style="--dot: 9px"></i></button>
+      <button data-size="9" data-i18n-title="editor.thick"><i style="--dot: 14px"></i></button>
+    </div>
+    <div class="group">
+      <button id="undo" data-key="Ctrl+Z" data-i18n-title="editor.undo"><svg viewBox="0 0 24 24"><path d="M8 5L4 9l4 4"/><path d="M4 9h10a5 5 0 0 1 0 10H9"/></svg></button>
+      <button id="redo" data-key="Ctrl+Y" data-i18n-title="editor.redo"><svg viewBox="0 0 24 24"><path d="M16 5l4 4-4 4"/><path d="M20 9H10a5 5 0 0 0 0 10h5"/></svg></button>
+    </div>
+    <button id="done" data-key="Ctrl+S" data-i18n="editor.done" data-i18n-title="editor.done.note">Bitti</button>
+  </div>
+
+  <div id="stage"><canvas id="view"></canvas></div>
+
+  <script src="../shared/i18n.js"></script>
+  <script src="editor.js"></script>
+</body>
+</html>

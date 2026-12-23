@@ -9,6 +9,7 @@ const previewManager = require('./previewManager')
 const clipboardWatcher = require('./clipboardWatcher')
 const folderWatcher = require('./folderWatcher')
 const settingsWindow = require('./settingsWindow')
+const editorWindow = require('./editorWindow')
 const tray = require('./tray')
 const capture = require('./capture')
 const i18n = require('./i18n')
@@ -53,6 +54,7 @@ function main() {
     store.init()
 
     capture.registerIpc()
+    editorWindow.registerIpc()
     tray.create({
       quit: quitApp,
       testPreview: showTestPreview,
@@ -118,6 +120,8 @@ function findDuplicate(width, height) {
   for (let i = recentCaptures.length - 1; i >= 0; i--) {
     const record = recentCaptures[i]
     if (record.createdAt < cutoff) break
+    // Duzenlenmis kart asil dosyaya baglanirsa duzenleme silinirdi.
+    if (record.edited) continue
     if (record.width === width && record.height === height) return record
   }
   return null
@@ -368,6 +372,8 @@ function listDisplays() {
 
 /* ---------------- IPC ---------------- */
 
+const handledEdits = new WeakSet()
+
 function registerIpc() {
   // Pencereler acilirken dili esli olarak sorar; ilk karede dogru metin cizilsin.
   ipcMain.on('i18n:lang', event => { event.returnValue = i18n.lang() })
@@ -380,8 +386,16 @@ function registerIpc() {
   ipcMain.on('preview:move-start', () => previewManager.startMove())
   ipcMain.on('preview:move-end', () => previewManager.endMove())
 
+  ipcMain.on('preview:pinned', (event, payload) => {
+    const record = store.get(payload && payload.id)
+    if (record) record.pinned = Boolean(payload.pinned)
+  })
+
   ipcMain.on('preview:removed', (event, id) => {
     previewManager.onCardRemoved(id)
+    // Kapatilan kart kisayolla tekrar gosterilirse sabitsiz baslasin.
+    const record = store.get(id)
+    if (record) record.pinned = false
     store.remove(id, false)
   })
 
@@ -424,6 +438,21 @@ function registerIpc() {
       case 'open': {
         await shell.openPath(record.filePath)
         return { ok: true }
+      }
+      case 'edit': {
+        if (!fs.existsSync(record.filePath)) return { ok: false }
+        // Pencere kapanana kadar bekler; bu sirada kartin sayaci durur.
+        const image = await editorWindow.open(record)
+        if (!image) return { ok: false }
+        // Ayni pencereyi iki kez isteyen cagrilar tek sonucu paylasir.
+        if (!handledEdits.has(image)) {
+          handledEdits.add(image)
+          store.replaceImage(record, image)
+          clipboardWatcher.suppress(image)
+          clipboard.writeImage(image)
+          previewManager.update(record)
+        }
+        return { ok: true, message: t('action.copied') }
       }
       case 'reveal': {
         shell.showItemInFolder(record.filePath)

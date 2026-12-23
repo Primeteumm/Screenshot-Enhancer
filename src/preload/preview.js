@@ -10,8 +10,11 @@ contextBridge.exposeInMainWorld('preview', {
   moveStart: () => ipcRenderer.send('preview:move-start'),
   moveEnd: () => ipcRenderer.send('preview:move-end'),
   removed: id => ipcRenderer.send('preview:removed', id),
+  // Sabitleme ana surecte de tutulur: pencere yenilenince kart sabitli geri gelir.
+  setPinned: (id, pinned) => ipcRenderer.send('preview:pinned', { id, pinned }),
   action: (id, action) => ipcRenderer.invoke('preview:action', { id, action }),
   onAdd: handler => ipcRenderer.on('preview:add', (event, payload) => handler(payload)),
+  onUpdate: handler => ipcRenderer.on('preview:update', (event, record) => handler(record)),
   onLayout: handler => ipcRenderer.on('preview:layout', (event, payload) => handler(payload)),
   onClear: handler => ipcRenderer.on('preview:clear', () => handler()),
   onDragEnd: handler => ipcRenderer.on('preview:dragend', (event, id) => handler(id)),
