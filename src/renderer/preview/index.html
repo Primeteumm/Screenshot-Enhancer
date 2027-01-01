@@ -7,7 +7,21 @@
   <link rel="stylesheet" href="preview.css" />
 </head>
 <body>
-  <div id="stack" class="stack up"></div>
+  <div id="dock" class="dock up">
+    <div id="stack" class="stack"></div>
+    <div id="actions" class="actions" hidden>
+      <div class="actions-row">
+        <button data-act="selectAll" data-i18n-title="preview.selectAll" draggable="false">
+          <svg viewBox="0 0 24 24"><path d="M2.5 12.5L7 17l9.5-10"/><path d="M12 16l1 1 9-10"/></svg>
+          <span data-i18n="preview.selectAll">Tümünü seç</span>
+        </button>
+        <button data-act="clearAll" data-i18n-title="preview.clearAll" draggable="false">
+          <svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>
+          <span data-i18n="preview.clearAll">Tümünü temizle</span>
+        </button>
+      </div>
+    </div>
+  </div>
   <script src="../shared/i18n.js"></script>
   <script src="../shared/chime.js"></script>
   <script src="preview.js"></script>

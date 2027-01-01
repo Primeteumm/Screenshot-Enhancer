@@ -1,6 +1,7 @@
 :root {
   --card-w: 220px;
   --gap: 12px;
+  --actions-h: 30px;
   --pad: 30px;
   --travel: 56px;
   --offset: 0px;
@@ -44,12 +45,16 @@ body {
   cursor: default;
 }
 
-.stack {
+/* Kart yigini ve altindaki toplu islem satiri */
+.dock {
   position: absolute;
   /* Yatayda da --travel kadar pay birakilir; "yandan kayarak" animasyonu
      pencere kenarinda kirpilmasin diye ana surec pencereyi o kadar genis acar. */
   left: calc(var(--pad) + var(--travel));
   width: var(--card-w);
+}
+
+.stack {
   display: flex;
   gap: var(--gap);
 }
@@ -57,14 +62,124 @@ body {
 /* Kartin bagli oldugu kenarda, giris animasyonunun kaymasi icin --travel
    kadar bosluk birakilir; --offset ekran kenarina sikisildiginda ana surecin
    uyguladigi duzeltmedir. */
-.stack.up {
+.dock.up {
   bottom: calc(var(--pad) + var(--travel) + var(--offset));
+}
+
+.dock.down {
+  top: calc(var(--pad) + var(--travel) + var(--offset));
+}
+
+.dock.up .stack {
   flex-direction: column-reverse;
 }
 
-.stack.down {
-  top: calc(var(--pad) + var(--travel) + var(--offset));
+.dock.down .stack {
   flex-direction: column;
+}
+
+/* ---------- toplu islem satiri ----------
+   En alttaki kartin altindan asagi iner. Ust kenardan kirpildigi icin satir,
+   kart yari saydam olsa bile arkasindan gorunmez; gercekten kartin altindan
+   cikiyormus gibi durur. Diger kenarlardaki pay golge icin. */
+.actions {
+  position: relative;
+  padding-top: var(--gap);
+  clip-path: inset(0 -30px -30px);
+  container-type: inline-size;
+  opacity: var(--card-opacity);
+  transition: opacity 160ms ease;
+}
+
+.actions[hidden] {
+  display: none;
+}
+
+.actions.hot {
+  opacity: 1;
+}
+
+.actions-row {
+  display: flex;
+  gap: 6px;
+  height: var(--actions-h);
+}
+
+/* Arkasinda goruntu degil masaustu var (backdrop-filter orayi goremez); bu
+   yuzden kart dugmelerindeki ince camin yerine daha dolu bir zemin. */
+.actions button {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 0 8px;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  border-radius: 10px;
+  background: rgba(30, 33, 43, 0.88);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16), 0 4px 12px rgba(0, 0, 0, 0.28);
+  color: #f2f4f9;
+  font: inherit;
+  font-size: 11.5px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background 140ms ease, color 140ms ease;
+}
+
+.actions button span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.actions button svg {
+  width: 13px;
+  height: 13px;
+  stroke-width: 2.2;
+  flex: none;
+}
+
+/* Dar kutucukta once simge, daha da darda yazi dusuyor. */
+@container (max-width: 279px) {
+  .actions button svg {
+    display: none;
+  }
+}
+
+@container (max-width: 209px) {
+  .actions button svg {
+    display: block;
+  }
+
+  .actions button span {
+    display: none;
+  }
+}
+
+.actions.hot button:hover {
+  background: rgba(62, 67, 84, 0.94);
+}
+
+.actions.hot button[data-act="clearAll"]:hover {
+  background: rgba(229, 72, 77, 0.92);
+  color: #fff;
+}
+
+body.light .actions button {
+  border-color: rgba(15, 18, 28, 0.12);
+  background: rgba(255, 255, 255, 0.9);
+  box-shadow: inset 0 1px 0 #fff, 0 4px 12px rgba(20, 24, 40, 0.2);
+  color: #14171f;
+}
+
+body.light .actions.hot button:hover {
+  background: #fff;
+}
+
+body.light .actions.hot button[data-act="clearAll"]:hover {
+  background: rgba(229, 72, 77, 0.92);
+  color: #fff;
 }
 
 .card {

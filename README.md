@@ -81,7 +81,8 @@ All shortcuts can be rebound in Settings: click the field and press a new combin
 | --- | --- |
 | Drag the file | Grab the body of the thumbnail and drag |
 | Move the thumbnail | Drag the handle at the middle of the top edge |
-| Drag several at once | Tick the checkbox at the top left of each, then drag |
+| Drag several at once | Tick the checkbox at the top left of each, then drag. Ticked thumbnails stay pinned until you untick or drop them |
+| Select or close all of them | With two or more thumbnails, use the **Select all** / **Clear all** buttons that slide out below the last one |
 | Open the image | Double-click |
 | More actions | Hover; buttons appear at the bottom |
 

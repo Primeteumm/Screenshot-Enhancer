@@ -1,4 +1,11 @@
+const dock = document.getElementById('dock')
 const stack = document.getElementById('stack')
+// Birden fazla kart varken en alttaki kartin altindan inen satir
+const actions = document.getElementById('actions')
+const actionsRow = actions.firstElementChild
+const selectAllButton = actions.querySelector('[data-act="selectAll"]')
+// Ana surecin isabet testinde satiri kartlardan ayiran kimlik
+const ACTIONS_ID = 'actions'
 
 const EASINGS = {
   linear: 'linear',
@@ -37,6 +44,7 @@ let layout = {
   cardW: 220,
   cardMaxH: 220,
   gap: 12,
+  actionsH: 30,
   pad: 30,
   travel: 56,
   theme: 'dark',
@@ -117,20 +125,30 @@ function exitFrames() {
 }
 
 // Yigin degistiginde kalan kartlari yeni yerlerine yumusak tasi (FLIP).
+//
+// Kaydirma "add" ile biner: ust uste gelen degisikliklerde (kart kapanirken
+// toplu islem satirinin da cekilmesi gibi) yeni hareket suren animasyonu ezip
+// karti ziplatmaz, ustune eklenir.
 function reflow(mutate) {
+  const items = () => [...stack.children, ...(actions.hidden ? [] : [actions])]
   const before = new Map()
-  for (const card of stack.children) before.set(card, card.getBoundingClientRect().top)
+  for (const item of items()) before.set(item, item.getBoundingClientRect().top)
   mutate()
   if (!layout.animation.enabled) return
-  for (const card of stack.children) {
-    if (!before.has(card) || card.dataset.leaving === '1') continue
-    const delta = before.get(card) - card.getBoundingClientRect().top
+  for (const item of items()) {
+    if (!before.has(item)) continue
+    const delta = before.get(item) - item.getBoundingClientRect().top
     if (!delta) continue
-    card.animate(
+    item.animate(
       [{ transform: 'translateY(' + delta + 'px)' }, { transform: 'translateY(0)' }],
-      { duration: enterMs(), easing: easing() }
+      { duration: enterMs(), easing: easing(), composite: 'add' }
     )
   }
+}
+
+// Kapanmakta olanlar haric ekrandaki kartlar
+function liveCards() {
+  return [...stack.children].filter(card => card.dataset.leaving !== '1')
 }
 
 function applyLayout(next) {
@@ -139,12 +157,13 @@ function applyLayout(next) {
   const root = document.documentElement.style
   root.setProperty('--card-w', layout.cardW + 'px')
   root.setProperty('--gap', layout.gap + 'px')
+  root.setProperty('--actions-h', layout.actionsH + 'px')
   root.setProperty('--pad', layout.pad + 'px')
   root.setProperty('--travel', layout.travel + 'px')
   root.setProperty('--offset', (layout.offset || 0) + 'px')
   root.setProperty('--card-opacity', String(layout.opacity == null ? 1 : layout.opacity))
-  stack.classList.toggle('up', layout.direction === 'up')
-  stack.classList.toggle('down', layout.direction !== 'up')
+  dock.classList.toggle('up', layout.direction === 'up')
+  dock.classList.toggle('down', layout.direction !== 'up')
   document.body.classList.toggle('light', layout.theme === 'light')
   // Dil degistiyse ekrandaki kartlarin ipuclari da guncellensin.
   if (layout.lang && layout.lang !== lang) {
@@ -207,6 +226,9 @@ function buildCard(record) {
   }
 
   if (record.pinned) setPinned(card, true)
+  card._selectionPin = record.selectionPin
+  card._selected = record.selected
+  card.classList.toggle('selected', record.selected)
 
   const grip = overlay.querySelector('.grip')
   // Isaretci yakalamasi: pencere imlecin altindan kaydigi icin birakma olayi
@@ -232,13 +254,13 @@ function buildCard(record) {
     // boylece WhatsApp / tarayici yukleme alanlari dosyayi dogrudan alir.
     event.preventDefault()
     // Secili kartlar varsa ve bu kart da seciliyse hepsi birlikte gider.
-    const selected = [...stack.children].filter(other => other._selected)
+    const selected = liveCards().filter(other => other._selected)
     const group = card._selected && selected.length > 1 ? selected : [card]
     // Surukleme boyunca sayac duraklar; imlec karttan ayrildigi icin "hot"
     // durumu dusse bile geri baslamamali, yoksa kart elinizdeyken kaybolur.
     for (const item of group) {
       item._dragging = true
-      if (item._timer) item._timer.pause()
+      syncTimer(item)
     }
     window.preview.startDrag(group.map(item => item.dataset.id))
   })
@@ -252,14 +274,15 @@ function buildCard(record) {
     const act = button.dataset.act
     if (act === 'close') return dismiss(card)
     if (act === 'select') {
-      card._selected = !card._selected
-      card.classList.toggle('selected', card._selected)
-      publishHitboxes()
+      setSelected(card, !card._selected)
+      syncActions()
       return
     }
     if (act === 'pin') {
+      // Elle verilen karar secimden gelen sabitlemenin yerine gecer.
+      card._selectionPin = false
       setPinned(card, !card._pinned)
-      window.preview.setPinned(record.id, card._pinned)
+      saveState(card)
       showToast(card, t(card._pinned ? 'preview.pinned' : 'preview.unpinned'))
       return
     }
@@ -275,6 +298,41 @@ function setPinned(card, pinned) {
   if (button) button.classList.toggle('pinned', pinned)
   if (!card._timer) return
   if (pinned) card._timer.cancel()
+  else syncTimer(card)
+}
+
+// Secilen kart sabitlenir: yoksa surukleyene kadar sayaci dolup kapanirdi.
+// Secim kalkinca yalnizca secimden gelen sabitleme geri alinir; kullanicinin
+// kendi sabitledigi kart sabitli kalir.
+function setSelected(card, selected) {
+  if (Boolean(card._selected) === selected) return
+  card._selected = selected
+  card.classList.toggle('selected', selected)
+  if (selected && !card._pinned) {
+    card._selectionPin = true
+    setPinned(card, true)
+  } else if (!selected && card._selectionPin) {
+    card._selectionPin = false
+    setPinned(card, false)
+  }
+  saveState(card)
+}
+
+function saveState(card) {
+  window.preview.saveState(card.dataset.id, {
+    pinned: Boolean(card._pinned),
+    selected: Boolean(card._selected),
+    selectionPin: Boolean(card._selectionPin)
+  })
+}
+
+// Sayac yalnizca kartla ilgilenilmiyorken isler. Imlec toplu islem
+// satirindayken de hepsi durur, satir elin altindan kacmasin.
+function syncTimer(card) {
+  if (!card._timer || card._pinned || card.dataset.leaving === '1') return
+  const held = card._dragging || card._busy ||
+    card.classList.contains('hot') || actions.classList.contains('hot')
+  if (held) card._timer.pause()
   else card._timer.play()
 }
 
@@ -283,14 +341,14 @@ async function run(card, id, action) {
   // karttan ayrildigi icin sayac islerdi ve kart elinizin altindan kaybolurdu.
   // Sayac: duzenleyici acikken baska bir islem bitince kart kapanmaya baslamasin.
   card._busy = (card._busy || 0) + 1
-  if (card._timer) card._timer.pause()
+  syncTimer(card)
   if (PENDING[action]) showToast(card, t(PENDING[action]), true)
   let result = null
   try {
     result = await window.preview.action(id, action)
   } finally {
     card._busy--
-    if (card._timer && !card._busy && !card._pinned && !card.classList.contains('hot')) card._timer.play()
+    syncTimer(card)
   }
   if (result && result.message) showToast(card, result.message)
 }
@@ -312,12 +370,15 @@ function showToast(card, message, pending = false) {
 function addCard(record) {
   const card = buildCard(record)
   reflow(() => stack.prepend(card))
+  trimStack(card)
+  syncActions()
+  syncTimer(card)
 
+  // En son baslar ki yukaridaki kaymalar yeni karta binmesin; kart dogrudan
+  // kendi yerine gelsin.
   if (layout.animation.enabled) {
     card.animate(enterFrames(), { duration: enterMs(), easing: easing(), fill: 'backwards' })
   }
-
-  trimStack(card)
 
   schedulePublish(enterMs() + 60)
 }
@@ -325,7 +386,7 @@ function addCard(record) {
 // Yigin dolunca en eski sabitsiz kart gider. Pencere yalnizca maxStack kart
 // sigdirdigi icin digerlerinin hepsi sabitliyse mecburen en eski sabitli gider.
 function trimStack(added) {
-  const cards = [...stack.children].filter(card => card.dataset.leaving !== '1')
+  const cards = liveCards()
   while (cards.length > maxStack) {
     const others = cards.filter(card => card !== added)
     const victim = others.filter(card => !card._pinned).pop() || others.pop()
@@ -338,6 +399,7 @@ function dismiss(card, immediate = false) {
   if (!card || card.dataset.leaving === '1') return
   card.dataset.leaving = '1'
   if (card._timer) card._timer.cancel()
+  syncActions(immediate)
 
   const finish = () => {
     const id = card.dataset.id
@@ -356,6 +418,81 @@ function dismiss(card, immediate = false) {
   anim.onfinish = finish
   anim.oncancel = finish
 }
+
+/* ---------------- toplu islem satiri ---------------- */
+
+let actionsShown = false
+let actionsAnim = null
+
+// Satiri kart sayisina, dugme metnini secime gore gunceller.
+function syncActions(immediate = false) {
+  const cards = liveCards()
+
+  const key = allSelected(cards) ? 'preview.deselectAll' : 'preview.selectAll'
+  const label = selectAllButton.querySelector('span')
+  label.dataset.i18n = selectAllButton.dataset.i18nTitle = key
+  label.textContent = selectAllButton.title = t(key)
+
+  const show = cards.length > 1
+  if (show !== actionsShown) slideActions(show, immediate)
+}
+
+function allSelected(cards) {
+  return cards.length > 0 && cards.every(card => card._selected)
+}
+
+// Satir en alttaki kartin altindan asagi iner, giderken ayni yoldan geri cekilir.
+function slideActions(show, immediate) {
+  actionsShown = show
+
+  const tucked = { transform: 'translateY(calc(-100% - var(--gap)))', opacity: 0 }
+  const settled = { transform: 'translateY(0)', opacity: 1 }
+  let from = show ? tucked : settled
+  // Yarida kalan hareket bastan degil, kaldigi yerden geri doner.
+  const interrupted = actionsAnim
+  if (interrupted) {
+    const now = getComputedStyle(actionsRow)
+    from = { transform: now.transform, opacity: now.opacity }
+    interrupted.cancel()
+    actionsAnim = null
+  }
+
+  if (show) reflow(() => { actions.hidden = false })
+
+  const finish = () => {
+    const done = actionsAnim
+    actionsAnim = null
+    if (!show) reflow(() => { actions.hidden = true })
+    if (done) done.cancel()
+    schedulePublish(enterMs() + 60)
+  }
+  if (!layout.animation.enabled || immediate) return finish()
+
+  // Inis, yeni kart yerine otururken baslar; kartla ayni anda hareket etseydi
+  // altindan ciktigi belli olmazdi.
+  const delay = show && !interrupted ? enterMs() * 0.7 : 0
+  actionsAnim = actionsRow.animate([from, show ? settled : tucked], {
+    duration: show ? enterMs() : exitMs(),
+    delay,
+    easing: show ? easing() : 'cubic-bezier(0.4, 0, 1, 1)',
+    fill: 'both'
+  })
+  actionsAnim.onfinish = finish
+  schedulePublish(delay + enterMs() + 60)
+}
+
+actions.addEventListener('click', event => {
+  const button = event.target.closest('button')
+  if (!button || !actionsShown) return
+  const cards = liveCards()
+  if (button.dataset.act === 'clearAll') {
+    for (const card of cards) dismiss(card)
+    return
+  }
+  const selected = !allSelected(cards)
+  for (const card of cards) setSelected(card, selected)
+  syncActions()
+})
 
 /* ---------------- yakalama sesi ---------------- */
 
@@ -377,12 +514,13 @@ let publishUntil = 0
 
 function publishHitboxes() {
   const rects = []
-  for (const card of stack.children) {
-    if (card.dataset.leaving === '1') continue
-    const box = card.getBoundingClientRect()
-    if (box.width < 1 || box.height < 1) continue
-    rects.push({ id: card.dataset.id, x: box.left, y: box.top, width: box.width, height: box.height })
+  const push = (id, element) => {
+    const box = element.getBoundingClientRect()
+    if (box.width < 1 || box.height < 1) return
+    rects.push({ id, x: box.left, y: box.top, width: box.width, height: box.height })
   }
+  for (const card of liveCards()) push(card.dataset.id, card)
+  if (actionsShown) push(ACTIONS_ID, actionsRow)
   window.preview.hitboxes(rects)
 }
 
@@ -435,12 +573,10 @@ window.preview.onClear(() => {
 
 // Imlecin uzerinde oldugu kart: arac cubugunu goster ve sayaci duraklat.
 window.preview.onHot(id => {
+  actions.classList.toggle('hot', id === ACTIONS_ID)
   for (const card of stack.children) {
-    const hot = card.dataset.id === id
-    card.classList.toggle('hot', hot)
-    if (!card._timer || card._pinned || card._dragging || card._busy) continue
-    if (hot) card._timer.pause()
-    else card._timer.play()
+    card.classList.toggle('hot', card.dataset.id === id)
+    syncTimer(card)
   }
 })
 
@@ -450,10 +586,10 @@ window.preview.onDragEnd(ids => {
     const card = stack.querySelector('[data-id="' + id + '"]')
     if (!card) continue
     card._dragging = false
-    card._selected = false
-    card.classList.remove('selected')
-    if (card._timer && !card._pinned && !card._busy) card._timer.play()
+    setSelected(card, false)
+    syncTimer(card)
   }
+  syncActions()
   schedulePublish(80)
 })
 

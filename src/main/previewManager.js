@@ -5,6 +5,7 @@ const i18n = require('./i18n')
 
 const PAD = 30 // pencere icinde golge/tasma icin ayrilan bosluk
 const GAP = 12 // kartlar arasi bosluk
+const ACTIONS_H = 30 // yiginin altindaki "tumunu sec / temizle" satiri
 const DEBUG = Boolean(process.env.SE_DEBUG)
 const POINTER_INTERVAL = 24 // imlec yoklama araligi (ms)
 const HIT_INFLATE = 2 // kart kenarinda titremeyi onlemek icin pay
@@ -277,6 +278,8 @@ class PreviewManager {
     const slots = Math.max(1, preview.maxStack)
     const stackH = slots * (cardH + GAP) - GAP
     const travel = anim.enabled ? anim.travel : 0
+    // Toplu islem satiri ancak birden fazla kart varken cikar.
+    const actionsH = slots > 1 ? GAP + ACTIONS_H : 0
     return {
       cardW,
       cardH,
@@ -286,7 +289,7 @@ class PreviewManager {
       // Kart, bagli oldugu kenardan pad+travel kadar iceride durur. Yatayda da
       // ayni pay birakiliyor ki "yandan kayarak" animasyonu kirpilmasin.
       winW: cardW + (PAD + travel) * 2,
-      winH: stackH + travel + PAD * 2
+      winH: stackH + actionsH + travel + PAD * 2
     }
   }
 
@@ -387,6 +390,7 @@ class PreviewManager {
       cardW: m.cardW,
       cardMaxH: m.cardH,
       gap: m.gap,
+      actionsH: ACTIONS_H,
       pad: m.pad,
       travel: m.travel,
       maxStack: cfg.preview.maxStack,
@@ -452,6 +456,13 @@ class PreviewManager {
     for (const payload of pending) this.send('preview:add', payload)
   }
 
+  // Kartin pencere yenilenince korunacak durumu; eksik alanlar sifirlanir.
+  setCardState(record, state) {
+    record.pinned = Boolean(state.pinned)
+    record.selected = Boolean(state.selected)
+    record.selectionPin = Boolean(state.selectionPin)
+  }
+
   onCardRemoved(id) {
     this.activeIds.delete(id)
     if (this.activeIds.size === 0) this.idle()
@@ -515,6 +526,9 @@ function publicRecord(record) {
     height: record.height,
     source: record.source,
     pinned: Boolean(record.pinned),
+    selected: Boolean(record.selected),
+    // Sabitleme kullanicidan degil secimden geldiyse
+    selectionPin: Boolean(record.selectionPin),
     thumb: record.thumb
   }
 }

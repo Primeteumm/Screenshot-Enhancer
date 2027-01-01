@@ -386,16 +386,16 @@ function registerIpc() {
   ipcMain.on('preview:move-start', () => previewManager.startMove())
   ipcMain.on('preview:move-end', () => previewManager.endMove())
 
-  ipcMain.on('preview:pinned', (event, payload) => {
+  ipcMain.on('preview:state', (event, payload) => {
     const record = store.get(payload && payload.id)
-    if (record) record.pinned = Boolean(payload.pinned)
+    if (record) previewManager.setCardState(record, payload.state)
   })
 
   ipcMain.on('preview:removed', (event, id) => {
     previewManager.onCardRemoved(id)
-    // Kapatilan kart kisayolla tekrar gosterilirse sabitsiz baslasin.
+    // Kapatilan kart kisayolla tekrar gosterilirse sabitsiz ve secimsiz baslasin.
     const record = store.get(id)
-    if (record) record.pinned = false
+    if (record) previewManager.setCardState(record, {})
     store.remove(id, false)
   })
 
